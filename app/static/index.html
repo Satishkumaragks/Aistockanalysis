@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Stock Analysis Platform</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 { font-size: 2rem; font-weight: 700; color: #38bdf8; }
+    header p  { margin-top: 8px; color: #94a3b8; font-size: 0.95rem; }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 28px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #38bdf8; }
+    button {
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: none;
+      background: #0284c7;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: #0369a1; }
+    button:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    #status-bar {
+      margin-top: 18px;
+      font-size: 0.9rem;
+      min-height: 24px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #334155;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #badge {
+      display: none;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-cached   { background: #713f12; color: #fde68a; }
+    .badge-complete { background: #14532d; color: #86efac; }
+    .badge-error    { background: #7f1d1d; color: #fca5a5; }
+
+    #report-container {
+      margin-top: 24px;
+      display: none;
+    }
+    #report-container h2 {
+      font-size: 1rem;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    #report-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 20px;
+      white-space: pre-wrap;
+      font-family: "Courier New", monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+    .copy-btn {
+      margin-top: 10px;
+      padding: 7px 16px;
+      font-size: 0.82rem;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+    .copy-btn:hover:not(:disabled) { background: #334155; }
+    .button-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .button-row button {
+      flex: 1;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #94a3b8;
+    }
+    .button-row button:hover:not(:disabled) { background: #334155; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📈 AI Stock Analysis</h1>
+    <p>NSE Market · Multi-agent AI pipeline — LangGraph · CrewAI · ChromaDB</p>
+  </header>
+
+  <div class="card">
+    <div class="input-row">
+      <input id="ticker-input" type="text" placeholder="NSE ticker, e.g. RELIANCE, TCS, INFY" maxlength="20" />
+      <button id="analyze-btn" onclick="startAnalysis()">Analyze</button>
+    </div>
+
+    <div id="status-bar">
+      <div class="spinner" id="spinner"></div>
+      <span id="status-text">Enter a ticker and click Analyze.</span>
+      <span id="badge"></span>
+    </div>
+
+    <div id="report-container">
+      <h2>Analysis Report</h2>
+      <div id="report-box"></div>
+      <div class="button-row">
+        <button class="copy-btn" onclick="copyReport()">Copy report</button>
+        <button class="copy-btn" onclick="exportPDF()" id="pdf-btn">Export PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let pollTimer = null;
+    let currentJobId = null;
+    let currentTicker = null;
+
+    function setStatus(msg, spinning = false) {
+      document.getElementById('status-text').textContent = msg;
+      document.getElementById('spinner').style.display = spinning ? 'block' : 'none';
+    }
+
+    function showBadge(type, label) {
+      const b = document.getElementById('badge');
+      b.className = 'badge-' + type;
+      b.textContent = label;
+      b.style.display = 'inline-block';
+    }
+
+    function hideBadge() {
+      document.getElementById('badge').style.display = 'none';
+    }
+
+    function showReport(text) {
+      const container = document.getElementById('report-container');
+      document.getElementById('report-box').textContent = text;
+      container.style.display = 'block';
+    }
+
+    async function startAnalysis() {
+      // Strip .NS if user typed it — server adds it automatically
+      const raw = document.getElementById('ticker-input').value.trim().toUpperCase();
+      const ticker = raw.endsWith('.NS') ? raw.slice(0, -3) : raw;
+      if (!ticker) { setStatus('Please enter a ticker symbol.'); return; }
+
+      clearInterval(pollTimer);
+      document.getElementById('analyze-btn').disabled = true;
+      document.getElementById('report-container').style.display = 'none';
+      hideBadge();
+      setStatus(`Submitting ${ticker} for analysis…`, true);
+
+      try {
+        const res = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticker })
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || 'Server error');
+        }
+        const data = await res.json();
+        currentJobId = data.job_id;
+        currentTicker = ticker;
+
+        if (data.status === 'complete') {
+          // Cache hit — result already available
+          showBadge('cached', 'Cached');
+          setStatus(`${ticker} — loaded from cache.`);
+          pollResult(data.job_id);
+          return;
+        }
+
+        setStatus(`${ticker} — analysis running… (takes ~60–90s)`, true);
+        pollTimer = setInterval(() => pollResult(data.job_id), 4000);
+      } catch (e) {
+        setStatus('Error: ' + e.message);
+        document.getElementById('analyze-btn').disabled = false;
+      }
+    }
+
+    async function pollResult(jobId) {
+      try {
+        const res = await fetch(`/analyze/${jobId}`);
+        const data = await res.json();
+
+        if (data.status === 'complete') {
+          clearInterval(pollTimer);
+          showBadge(data.cached ? 'cached' : 'complete', data.cached ? 'Cached' : 'Complete');
+          setStatus(`${data.ticker} — analysis complete.`);
+          showReport(data.report);
+          document.getElementById('analyze-btn').disabled = false;
+        } else if (data.status === 'error') {
+          clearInterval(pollTimer);
+          showBadge('error', 'Error');
+          setStatus('Analysis failed: ' + (data.error || 'unknown error'));
+          document.getElementById('analyze-btn').disabled = false;
+        }
+        // else still running — keep polling
+      } catch (e) {
+        clearInterval(pollTimer);
+        setStatus('Poll error: ' + e.message);
+        document.getElementById('analyze-btn').disabled = false;
+      }
+    }
+
+    async function copyReport() {
+      const text = document.getElementById('report-box').textContent;
+      await navigator.clipboard.writeText(text);
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy report', 2000);
+    }
+
+    async function exportPDF() {
+      if (!currentJobId) {
+        alert('No analysis available. Please run an analysis first.');
+        return;
+      }
+
+      const pdfBtn = document.getElementById('pdf-btn');
+      pdfBtn.disabled = true;
+      pdfBtn.textContent = 'Generating PDF…';
+
+      try {
+        const res = await fetch(`/analyze/${currentJobId}/export/pdf`);
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || 'Failed to generate PDF');
+        }
+
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `analysis_${currentTicker}_${currentJobId.slice(0, 8)}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+
+        pdfBtn.textContent = 'PDF Downloaded!';
+        setTimeout(() => pdfBtn.textContent = 'Export PDF', 3000);
+      } catch (e) {
+        alert('PDF export failed: ' + e.message);
+        pdfBtn.textContent = 'Export PDF';
+      } finally {
+        pdfBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('ticker-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') startAnalysis();
+    });
+  </script>
+</body>
+</html>

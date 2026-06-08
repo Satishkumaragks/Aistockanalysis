@@ -1,0 +1,109 @@
+# Python environment
+myenv/
+venv/
+env/
+ENV/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.code-workspace
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# ChromaDB (cache, but consider version control)
+chroma_db/
+
+# Temporary files
+*.tmp
+*.bak
+temp/
+tmp/
+
+# OS specific
+.DS_Store
+Thumbs.db
+.directory
+
+# Node modules (if using any JS tools)
+node_modules/
+npm-debug.log
+
+# Distribution
+dist/
+build/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre
+.pyre/
+
+# Generated files
+*.pyc
+.hypothesis/
+
+# IDE specific
+.pylintrc
+.flake8
+
+# Credentials (never commit!)
+secrets/
+*.pem
+*.key
+*.pub
+
+# Project specific
+*.pdf
+analysis_*.pdf
+PRD*.md
+prd*.md
